@@ -25,6 +25,6 @@ export function setM2Service(service: IM2Service): void {
   m2Service = service;
 }
 
-export { IM2Service, M2AddPersonData } from './IM2Service';
+export { IM2Service, M2AddPersonData, M2RequestDiagnostics, M2RequestError } from './IM2Service';
 export { M2ServiceLive } from './M2ServiceLive';
 export { M2ServiceStub } from './M2ServiceStub';
