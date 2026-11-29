@@ -283,6 +283,13 @@ export class RegistrationService {
         throw new RegistrationError(`Event ${selected.eventName} not found in tournament`, 400);
       }
 
+      if (event.isWaitlistOnly) {
+        throw new RegistrationError(
+          `Event "${event.eventName}" is waitlist-only. Please contact the club to join the waitlist.`,
+          400
+        );
+      }
+
       if (event.participantsCap && event.participantsCount >= event.participantsCap) {
         throw new RegistrationError(
           `Event "${event.eventName}" is at capacity (${event.participantsCount}/${event.participantsCap}). Please select a different event.`,

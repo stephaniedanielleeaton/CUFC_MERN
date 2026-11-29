@@ -6,6 +6,7 @@ export interface EventDto {
   startTime: string;
   participantsCount: number;
   participantsCap?: number;
+  isWaitlistOnly?: boolean;
   weapon: string;
 }
 

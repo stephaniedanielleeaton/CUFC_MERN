@@ -28,9 +28,12 @@ export function EventSelection({ events, selectedEvents, onSelectionChange, base
   const selectedIds = new Set(selectedEvents.map(e => e.m2EventId));
 
   const handleToggle = (event: EventDto) => {
-    const isFull = event.participantsCap && event.participantsCount >= event.participantsCap;
+    const isFull = !event.isWaitlistOnly && Boolean(
+      event.participantsCap && event.participantsCount >= event.participantsCap
+    );
+    const isUnavailable = Boolean(isFull || event.isWaitlistOnly);
 
-    if (isFull && !selectedIds.has(event.m2EventId)) {
+    if (isUnavailable && !selectedIds.has(event.m2EventId)) {
       return;
     }
 
@@ -75,12 +78,16 @@ export function EventSelection({ events, selectedEvents, onSelectionChange, base
               {grouped.get(date)?.map(event => {
                 const isSelected = selectedIds.has(event.m2EventId);
                 const time = formatEventTime(event.startTime);
-                const isFull = !!(event.participantsCap && event.participantsCount >= event.participantsCap);
+                const isFull = !event.isWaitlistOnly && Boolean(
+                  event.participantsCap && event.participantsCount >= event.participantsCap
+                );
+                const isWaitlistOnly = !!event.isWaitlistOnly;
+                const isUnavailable = isFull || isWaitlistOnly;
                 return (
                   <label
                     key={event.m2EventId}
                     className={`flex items-start gap-4 p-4 border rounded-lg transition-colors ${
-                      isFull
+                      isUnavailable && !isSelected
                         ? 'border-gray-200 bg-gray-50 opacity-60 cursor-not-allowed'
                         : isSelected
                           ? 'border-navy bg-light-navy cursor-pointer'
@@ -91,7 +98,7 @@ export function EventSelection({ events, selectedEvents, onSelectionChange, base
                       type="checkbox"
                       checked={isSelected}
                       onChange={() => handleToggle(event)}
-                      disabled={isFull}
+                      disabled={isUnavailable && !isSelected}
                       className="mt-1 h-5 w-5 text-navy rounded border-gray-300 focus:ring-navy disabled:opacity-50 disabled:cursor-not-allowed"
                     />
                     <div className="flex-grow min-w-0">
@@ -100,14 +107,14 @@ export function EventSelection({ events, selectedEvents, onSelectionChange, base
                         {event.weapon}
                         {time && ` • ${time}`}
                       </div>
-                      <div className={`text-sm mt-1 ${isFull ? 'text-red-600 font-medium' : 'text-gray-400'}`}>
+                      <div className={`text-sm mt-1 ${isUnavailable ? 'text-red-600 font-medium' : 'text-gray-400'}`}>
                         {event.participantsCount} registered
                         {event.participantsCap && ` / ${event.participantsCap} max`}
-                        {isFull && ' - FULL'}
+                        {isUnavailable && ' - WAITLISTED'}
                       </div>
-                      {isFull && (
+                      {isUnavailable && (
                         <p className="text-sm text-gray-600 mt-2">
-                          To be added to the waitlist, please use the{' '}
+                          This event is waitlisted. To be added to the waitlist, please use the{' '}
                           <Link to="/contact" className="text-navy underline hover:text-blue-800">
                             contact page
                           </Link>.
