@@ -1,4 +1,4 @@
-import { TournamentDetailDto, EventDto, ClubDto } from '../../dto';
+import { TournamentDetailDto, EventDto, ClubDto, M2EventRegistrationStatus } from '../../dto';
 
 
 export interface M2ClubTournamentsResponse {
@@ -32,6 +32,7 @@ export interface M2ClubEventResponse {
   EventPrice: string | null; // Decimal string e.g. "20.00"
   CutOffNumber: number | null;
   RegisteredCount: number;
+  RegistrationStatus: M2EventRegistrationStatus;
 }
 
 export function mapM2ClubTournamentsToDto(t: M2ClubTournamentsResponse): TournamentDetailDto {
@@ -52,6 +53,7 @@ export function mapM2ClubTournamentsToDto(t: M2ClubTournamentsResponse): Tournam
       participantsCount: e.RegisteredCount,
       participantsCap: e.CutOffNumber ?? undefined,
       weapon: e.WeaponName,
+      registrationStatus: e.RegistrationStatus ?? 'open',
     })),
     address: t.Address ? {
       name: t.Address.Name ?? '',

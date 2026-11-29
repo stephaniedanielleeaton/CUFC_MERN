@@ -16,7 +16,7 @@ export class M2ServiceStub implements IM2Service {
     {
       m2TournamentId: 150,
       name: `CUFC Tournament Demo ${eventDate.getFullYear()}`,
-      description: '<p>Local demo tournament with open, nearly-full, full, and uncapped event examples.</p>',
+      description: '<p>Local demo tournament with open, last-seat, full waitlisted, under-capacity waitlisted, and uncapped event examples.</p>',
       startDate: stubEventDate,
       endDate: stubEventDate,
       registrationCutOff: stubRegistrationCutOff,
@@ -30,7 +30,8 @@ export class M2ServiceStub implements IM2Service {
           startTime: '12:00:00',
           participantsCount: 7,
           participantsCap: 24,
-          weapon: 'Single Rapier',
+          weapon: 'MG Single Rapier',
+          registrationStatus: 'open',
         },
         {
           m2EventId: 201,
@@ -40,17 +41,19 @@ export class M2ServiceStub implements IM2Service {
           startTime: '12:00:00',
           participantsCount: 23,
           participantsCap: 24,
-          weapon: 'Sword & Buckler',
+          weapon: 'MG Sword & Buckler',
+              registrationStatus: 'open',
         },
         {
           m2EventId: 202,
-          eventName: 'Longsword — Full (Contact for Waitlist)',
+          eventName: 'Longsword — Waitlisted',
           priceInCents: 0,
           date: stubEventDate,
           startTime: '14:00:00',
           participantsCount: 24,
           participantsCap: 24,
           weapon: 'Longsword',
+          registrationStatus: 'waitlist',
         },
         {
           m2EventId: 203,
@@ -60,8 +63,8 @@ export class M2ServiceStub implements IM2Service {
           startTime: '15:00:00',
           participantsCount: 8,
           participantsCap: 24,
-          isWaitlistOnly: true,
           weapon: 'Foil',
+          registrationStatus: 'waitlist',
         },
         {
           m2EventId: 204,
@@ -71,6 +74,7 @@ export class M2ServiceStub implements IM2Service {
           startTime: '16:00:00',
           participantsCount: 8,
           weapon: 'Epee',
+          registrationStatus: 'open',
         },
       ],
       address: {

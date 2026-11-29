@@ -56,8 +56,8 @@ export class RegistrationService {
       throw new RegistrationError('Tournament not found', 404);
     }
 
-    // Validate that selected events are not at capacity
-    this.validateEventCapacity(tournament.events, request.selectedEvents);
+    // Validate that selected events are open for registration
+    this.validateEventRegistrationStatus(tournament.events, request.selectedEvents);
 
     // Minors are not permitted to register for or attend events
     this.validateMinimumAge(request.dateOfBirth);
@@ -274,7 +274,7 @@ export class RegistrationService {
     }
   }
 
-  private validateEventCapacity(events: EventDto[], selectedEvents: SelectedEventDto[]): void {
+  private validateEventRegistrationStatus(events: EventDto[], selectedEvents: SelectedEventDto[]): void {
     const eventMap = new Map(events.map(e => [e.m2EventId, e]));
 
     for (const selected of selectedEvents) {
@@ -283,16 +283,16 @@ export class RegistrationService {
         throw new RegistrationError(`Event ${selected.eventName} not found in tournament`, 400);
       }
 
-      if (event.isWaitlistOnly) {
+      if (event.registrationStatus === 'waitlist') {
         throw new RegistrationError(
-          `Event "${event.eventName}" is waitlist-only. Please contact the club to join the waitlist.`,
+          `Registration for "${event.eventName}" is waitlisted. Please contact the club to join the waitlist.`,
           400
         );
       }
 
-      if (event.participantsCap && event.participantsCount >= event.participantsCap) {
+      if (event.registrationStatus === 'closed') {
         throw new RegistrationError(
-          `Event "${event.eventName}" is at capacity (${event.participantsCount}/${event.participantsCap}). Please select a different event.`,
+          `Registration for "${event.eventName}" is closed.`,
           400
         );
       }

@@ -28,10 +28,7 @@ export function EventSelection({ events, selectedEvents, onSelectionChange, base
   const selectedIds = new Set(selectedEvents.map(e => e.m2EventId));
 
   const handleToggle = (event: EventDto) => {
-    const isFull = !event.isWaitlistOnly && Boolean(
-      event.participantsCap && event.participantsCount >= event.participantsCap
-    );
-    const isUnavailable = Boolean(isFull || event.isWaitlistOnly);
+    const isUnavailable = event.registrationStatus !== 'open';
 
     if (isUnavailable && !selectedIds.has(event.m2EventId)) {
       return;
@@ -78,11 +75,9 @@ export function EventSelection({ events, selectedEvents, onSelectionChange, base
               {grouped.get(date)?.map(event => {
                 const isSelected = selectedIds.has(event.m2EventId);
                 const time = formatEventTime(event.startTime);
-                const isFull = !event.isWaitlistOnly && Boolean(
-                  event.participantsCap && event.participantsCount >= event.participantsCap
-                );
-                const isWaitlistOnly = !!event.isWaitlistOnly;
-                const isUnavailable = isFull || isWaitlistOnly;
+                const isWaitlisted = event.registrationStatus === 'waitlist';
+                const isClosed = event.registrationStatus === 'closed';
+                const isUnavailable = event.registrationStatus !== 'open';
                 return (
                   <label
                     key={event.m2EventId}
@@ -110,9 +105,10 @@ export function EventSelection({ events, selectedEvents, onSelectionChange, base
                       <div className={`text-sm mt-1 ${isUnavailable ? 'text-red-600 font-medium' : 'text-gray-400'}`}>
                         {event.participantsCount} registered
                         {event.participantsCap && ` / ${event.participantsCap} max`}
-                        {isUnavailable && ' - WAITLISTED'}
+                        {isWaitlisted && ' - WAITLISTED'}
+                        {isClosed && ' - CLOSED'}
                       </div>
-                      {isUnavailable && (
+                      {isWaitlisted && (
                         <p className="text-sm text-gray-600 mt-2">
                           This event is waitlisted. To be added to the waitlist, please use the{' '}
                           <Link to="/contact" className="text-navy underline hover:text-blue-800">

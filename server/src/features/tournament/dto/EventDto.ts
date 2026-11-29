@@ -1,3 +1,5 @@
+export type M2EventRegistrationStatus = 'open' | 'waitlist' | 'closed';
+
 export interface EventDto {
   m2EventId: number;
   eventName: string;
@@ -6,8 +8,8 @@ export interface EventDto {
   startTime: string;
   participantsCount: number;
   participantsCap?: number;
-  isWaitlistOnly?: boolean;
   weapon: string;
+  registrationStatus: M2EventRegistrationStatus;
 }
 
 export interface AddressDto {
