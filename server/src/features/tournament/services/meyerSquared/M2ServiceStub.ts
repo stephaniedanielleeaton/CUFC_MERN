@@ -1,46 +1,80 @@
 import { IM2Service, M2AddPersonData } from './IM2Service';
 import { TournamentDetailDto, ClubDto } from '../../dto';
 
+const eventDate = new Date();
+eventDate.setDate(eventDate.getDate() + 90);
+
+const registrationCutOff = new Date(eventDate);
+registrationCutOff.setDate(registrationCutOff.getDate() - 7);
+
+const toDateString = (date: Date): string => date.toISOString().slice(0, 10);
+const stubEventDate = toDateString(eventDate);
+const stubRegistrationCutOff = toDateString(registrationCutOff);
+
 export class M2ServiceStub implements IM2Service {
   private readonly stubTournaments: TournamentDetailDto[] = [
     {
       m2TournamentId: 150,
-      name: 'Looking Sharpe 2026',
-      description: '<p>Test tournament description</p>',
-      startDate: '2026-05-16',
-      endDate: '2026-05-16',
-      registrationCutOff: '2026-05-15',
+      name: `CUFC Tournament Demo ${eventDate.getFullYear()}`,
+      description: '<p>Local demo tournament with open, last-seat, full waitlisted, under-capacity waitlisted, and uncapped event examples.</p>',
+      startDate: stubEventDate,
+      endDate: stubEventDate,
+      registrationCutOff: stubRegistrationCutOff,
       basePriceInCents: 2500,
       events: [
         {
           m2EventId: 200,
-          eventName: 'Marginalized Genders Single Rapier',
+          eventName: 'Single Rapier — Open',
           priceInCents: 0,
-          date: '2026-05-16',
+          date: stubEventDate,
           startTime: '12:00:00',
           participantsCount: 7,
           participantsCap: 24,
           weapon: 'MG Single Rapier',
+          registrationStatus: 'open',
         },
         {
           m2EventId: 201,
-          eventName: 'Marginalized Genders Sword and Buckler',
+          eventName: 'Sword and Buckler — Last Spot',
           priceInCents: 0,
-          date: '2026-05-16',
+          date: stubEventDate,
           startTime: '12:00:00',
-          participantsCount: 6,
+          participantsCount: 23,
           participantsCap: 24,
           weapon: 'MG Sword & Buckler',
+              registrationStatus: 'open',
         },
         {
           m2EventId: 202,
-          eventName: 'Marginalized Genders Longsword',
+          eventName: 'Longsword — Waitlisted',
           priceInCents: 0,
-          date: '2026-05-16',
+          date: stubEventDate,
           startTime: '14:00:00',
-          participantsCount: 10,
+          participantsCount: 24,
           participantsCap: 24,
-          weapon: 'MG Longsword',
+          weapon: 'Longsword',
+          registrationStatus: 'waitlist',
+        },
+        {
+          m2EventId: 203,
+          eventName: 'Foil — Waitlisted',
+          priceInCents: 0,
+          date: stubEventDate,
+          startTime: '15:00:00',
+          participantsCount: 8,
+          participantsCap: 24,
+          weapon: 'Foil',
+          registrationStatus: 'waitlist',
+        },
+        {
+          m2EventId: 204,
+          eventName: 'Epee — Capacity Not Reported',
+          priceInCents: 0,
+          date: stubEventDate,
+          startTime: '16:00:00',
+          participantsCount: 8,
+          weapon: 'Epee',
+          registrationStatus: 'open',
         },
       ],
       address: {

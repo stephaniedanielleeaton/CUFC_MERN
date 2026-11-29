@@ -1,5 +1,5 @@
 import axios from 'axios';
-import { IM2Service, M2AddPersonData } from './IM2Service';
+import { IM2Service, M2AddPersonData, M2RequestDiagnostics, M2RequestError } from './IM2Service';
 import { 
   M2ClubTournamentsResponse,
   M2ClubResponse, 
@@ -11,6 +11,7 @@ import { TournamentDetailDto, ClubDto } from '../../dto';
 import { env } from '../../../../config/env';
 
 export class M2ServiceLive implements IM2Service {
+  private readonly requestTimeoutMs = 30_000;
   private token: string | null = null;
   private tokenExpiry: number | null = null;
 
@@ -24,11 +25,13 @@ export class M2ServiceLive implements IM2Service {
       client_secret: env.M2_CLIENT_SECRET,
       audience: env.M2_AUDIENCE,
       grant_type: 'client_credentials'
-    });
+    }, { timeout: this.requestTimeoutMs });
 
     const accessToken = response.data.access_token;
     if (!accessToken) {
-      throw new Error('No access token received from Auth0');
+      const error = new Error('No access token received from Auth0') as Error & { response?: unknown };
+      error.response = response;
+      throw error;
     }
     this.token = accessToken;
     this.tokenExpiry = Date.now() + (response.data.expires_in * 1000);
@@ -56,7 +59,6 @@ export class M2ServiceLive implements IM2Service {
   }
 
   async addPersonToEvent(eventId: number, person: M2AddPersonData): Promise<void> {
-    const token = await this.getToken();
     const request: M2AddPersonRequest = {
       Email: person.email,
       DisplayName: person.displayName,
@@ -64,10 +66,108 @@ export class M2ServiceLive implements IM2Service {
       LastName: person.lastName,
       ClubId: person.clubId,
     };
-    await axios.post(
-      `${env.M2_BASE_URL}/event/${eventId}/addPersonFromThirdParty`,
-      request,
-      { headers: { Authorization: `Bearer ${token}` } }
-    );
+    const targetUrl = `${env.M2_BASE_URL}/event/${eventId}/addPersonFromThirdParty`;
+    const operationStartedAt = Date.now();
+    let token: string;
+
+    try {
+      token = await this.getToken();
+    } catch (error) {
+      throw this.createRequestError(error, {
+        targetRequest: {
+          method: 'POST',
+          url: targetUrl,
+          body: request as unknown as Record<string, unknown>,
+        },
+        failedRequest: { method: 'POST', url: env.M2_AUTH_URL },
+        phase: 'authentication',
+        m2RequestSent: false,
+        startedAt: operationStartedAt,
+      });
+    }
+
+    const postStartedAt = Date.now();
+    try {
+      await axios.post(
+        targetUrl,
+        request,
+        {
+          headers: { Authorization: `Bearer ${token}` },
+          timeout: this.requestTimeoutMs,
+        }
+      );
+    } catch (error) {
+      throw this.createRequestError(error, {
+        targetRequest: {
+          method: 'POST',
+          url: targetUrl,
+          body: request as unknown as Record<string, unknown>,
+        },
+        failedRequest: { method: 'POST', url: targetUrl },
+        phase: 'event-registration',
+        m2RequestSent: true,
+        startedAt: postStartedAt,
+      });
+    }
+  }
+
+  private createRequestError(
+    error: unknown,
+    request: Pick<M2RequestDiagnostics, 'targetRequest' | 'failedRequest' | 'phase' | 'm2RequestSent'> & { startedAt: number },
+  ): M2RequestError {
+    const axiosError = axios.isAxiosError(error) ? error : undefined;
+    const errorResponse = error && typeof error === 'object' && 'response' in error
+      ? (error as { response?: { status?: number; statusText?: string; headers?: unknown; data?: unknown } }).response
+      : undefined;
+    const response = axiosError?.response ?? errorResponse;
+    const headers = this.getSafeResponseHeaders(response?.headers);
+    const errorMessage = error instanceof Error ? error.message : String(error);
+    const completedAt = Date.now();
+    const diagnostics: M2RequestDiagnostics = {
+      ...request,
+      startedAt: new Date(request.startedAt).toISOString(),
+      completedAt: new Date(completedAt).toISOString(),
+      durationMs: completedAt - request.startedAt,
+      responseReceived: response !== undefined,
+      ...(response ? {
+        response: {
+          status: response.status,
+          statusText: response.statusText,
+          headers,
+          body: response.data,
+        },
+      } : {}),
+      error: {
+        name: error instanceof Error ? error.name : 'UnknownError',
+        message: errorMessage,
+        ...(axiosError?.code ? { code: axiosError.code } : {}),
+      },
+    };
+
+    return new M2RequestError(errorMessage, diagnostics);
+  }
+
+  private getSafeResponseHeaders(headers: unknown): Record<string, string> {
+    if (!headers || typeof headers !== 'object') return {};
+
+    const usefulHeaders = new Set([
+      'content-type',
+      'date',
+      'x-request-id',
+      'request-id',
+      'x-correlation-id',
+      'traceparent',
+      'cf-ray',
+    ]);
+    const safeHeaders: Record<string, string> = {};
+
+    for (const [name, value] of Object.entries(headers)) {
+      const normalizedName = name.toLowerCase();
+      if (usefulHeaders.has(normalizedName) && value !== undefined) {
+        safeHeaders[normalizedName] = String(value);
+      }
+    }
+
+    return safeHeaders;
   }
 }

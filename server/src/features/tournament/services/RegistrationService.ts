@@ -1,4 +1,4 @@
-import { getM2Service, M2AddPersonData } from './meyerSquared';
+import { getM2Service, IM2Service, M2AddPersonData, M2RequestError } from './meyerSquared';
 import { tournamentService } from './TournamentService';
 import { tournamentSquareService } from './TournamentSquareService';
 import { tournamentDAO, registrantDAO, CreateRegistrantData } from '../dao';
@@ -13,19 +13,11 @@ import {
 } from '../dto';
 import { EmailList } from '../../../models/EmailList';
 import { memberProfileService } from '../../../services/memberProfileService';
-import { emailService } from '../../../services/emailService';
-import { env } from '../../../config/env';
 import { calculateAge, MINIMUM_MEMBER_AGE } from '@cufc/shared';
-
-function escapeHtml(input: string | undefined | null): string {
-  if (!input) return '';
-  return input
-    .replaceAll('&', '&amp;')
-    .replaceAll('<', '&lt;')
-    .replaceAll('>', '&gt;')
-    .replaceAll('"', '&quot;')
-    .replaceAll("'", '&#39;');
-}
+import {
+  M2EventPostResult,
+  tournamentRegistrationNotificationService,
+} from './TournamentRegistrationNotificationService';
 
 export class RegistrationError extends Error {
   constructor(message: string, public statusCode: number = 400) {
@@ -64,8 +56,8 @@ export class RegistrationService {
       throw new RegistrationError('Tournament not found', 404);
     }
 
-    // Validate that selected events are not at capacity
-    this.validateEventCapacity(tournament.events, request.selectedEvents);
+    // Validate that selected events are open for registration
+    this.validateEventRegistrationStatus(tournament.events, request.selectedEvents);
 
     // Minors are not permitted to register for or attend events
     this.validateMinimumAge(request.dateOfBirth);
@@ -182,46 +174,71 @@ export class RegistrationService {
 
     await this.postToM2(registrant);
     await this.addToTournamentEmailList(registrant);
-    await this.sendRegistrationAlert(registrant);
+    await tournamentRegistrationNotificationService.sendRegistrationAlert(registrant);
 
     return registrant;
   }
 
   private async postToM2(registrant: RegistrantDetailDto): Promise<void> {
-    const m2Service = getM2Service();
-
+    let m2Service: IM2Service | undefined;
+    let serviceInitializationFailed = false;
+    let serviceInitializationError: unknown;
     try {
-      for (const event of registrant.selectedEvents) {
-        const personData: M2AddPersonData = {
-          email: registrant.email,
-          displayName: `${registrant.preferredFirstName} ${registrant.preferredLastName}`,
-          firstName: registrant.legalFirstName,
-          lastName: registrant.legalLastName,
-          clubId: registrant.clubAffiliation?.m2ClubId,
-        };
-        await m2Service.addPersonToEvent(event.m2EventId, personData);
-      }
-      await registrantDAO.updateM2StatusByPaymentId(registrant.paymentId, true);
+      m2Service = getM2Service();
     } catch (error) {
-      await registrantDAO.updateM2StatusByPaymentId(registrant.paymentId, false);
-      await this.sendM2FailureAlert(registrant, error);
+      serviceInitializationFailed = true;
+      serviceInitializationError = error;
     }
-  }
 
-  private async sendM2FailureAlert(registrant: RegistrantDetailDto, error: unknown): Promise<void> {
-    const errorMessage = error instanceof Error
-      ? error.message
-      : typeof error === 'object' && error !== null
-        ? JSON.stringify(error)
-        : String(error);
+    const eventResults: M2EventPostResult[] = [];
+    for (const event of registrant.selectedEvents) {
+      if (serviceInitializationFailed || !m2Service) {
+        eventResults.push({
+          eventId: event.m2EventId,
+          eventName: event.eventName,
+          succeeded: false,
+          error: serviceInitializationFailed
+            ? serviceInitializationError
+            : new Error('M2 service could not be initialized'),
+        });
+        continue;
+      }
 
-    // Intentionally logs only the registrant ID, not name/email - avoid PII in logs.
-    // TODO: this only logs the failure; it was never wired up to actually send an
-    // alert email (unlike sendRegistrationAlert). An admin currently has to notice
-    // this in the logs and look up the registrant by ID to manually add them to M2.
-    console.error(
-      `[RegistrationService] M2 post failed for registrant ${registrant.id} (tournament: ${registrant.tournamentName}): ${errorMessage}`
-    );
+      const personData: M2AddPersonData = {
+        email: registrant.email,
+        displayName: `${registrant.preferredFirstName} ${registrant.preferredLastName}`,
+        firstName: registrant.legalFirstName,
+        lastName: registrant.legalLastName,
+        clubId: registrant.clubAffiliation?.m2ClubId,
+      };
+
+      try {
+        await m2Service.addPersonToEvent(event.m2EventId, personData);
+        eventResults.push({ eventId: event.m2EventId, eventName: event.eventName, succeeded: true });
+      } catch (error) {
+        eventResults.push({
+          eventId: event.m2EventId,
+          eventName: event.eventName,
+          succeeded: false,
+          error,
+          ...(error instanceof M2RequestError ? { diagnostics: error.diagnostics } : {}),
+        });
+      }
+    }
+
+    const allEventsSucceeded = eventResults.every(result => result.succeeded);
+    try {
+      await registrantDAO.updateM2StatusByPaymentId(registrant.paymentId, allEventsSucceeded);
+    } catch (statusError) {
+      console.error('[RegistrationService] Failed to record M2 registration status:', statusError);
+    }
+
+    if (!allEventsSucceeded) {
+      await tournamentRegistrationNotificationService.sendM2RegistrationReport(
+        registrant,
+        eventResults
+      );
+    }
   }
 
   private async addToTournamentEmailList(registrant: RegistrantDetailDto): Promise<void> {
@@ -257,7 +274,7 @@ export class RegistrationService {
     }
   }
 
-  private validateEventCapacity(events: EventDto[], selectedEvents: SelectedEventDto[]): void {
+  private validateEventRegistrationStatus(events: EventDto[], selectedEvents: SelectedEventDto[]): void {
     const eventMap = new Map(events.map(e => [e.m2EventId, e]));
 
     for (const selected of selectedEvents) {
@@ -266,9 +283,16 @@ export class RegistrationService {
         throw new RegistrationError(`Event ${selected.eventName} not found in tournament`, 400);
       }
 
-      if (event.participantsCap && event.participantsCount >= event.participantsCap) {
+      if (event.registrationStatus === 'waitlist') {
         throw new RegistrationError(
-          `Event "${event.eventName}" is at capacity (${event.participantsCount}/${event.participantsCap}). Please select a different event.`,
+          `Registration for "${event.eventName}" is waitlisted. Please contact the club to join the waitlist.`,
+          400
+        );
+      }
+
+      if (event.registrationStatus === 'closed') {
+        throw new RegistrationError(
+          `Registration for "${event.eventName}" is closed.`,
           400
         );
       }
@@ -281,54 +305,6 @@ export class RegistrationService {
     return `${m2TournamentId}-${timestamp}-${random}`;
   }
 
-  private async sendRegistrationAlert(registrant: RegistrantDetailDto): Promise<void> {
-    if (!env.EMAIL_ACCOUNT) {
-      console.warn('[RegistrationService] No EMAIL_ACCOUNT configured, skipping alert');
-      return;
-    }
-
-    try {
-      const eventsList = registrant.selectedEvents
-        .map(event => `<li>${escapeHtml(event.eventName)}</li>`)
-        .join('');
-
-      const qualificationNote = registrant.isRequestedAlternativeQualification
-        ? `
-          <p><strong>Qualification Note:</strong> This registrant requested to use their URG or women&apos;s rating to qualify for a higher division.</p>
-        `
-        : '';
-
-      const emailContent = `
-        <div style="font-family: Arial, sans-serif; color: #111827; line-height: 1.5;">
-          <h2>New Tournament Registration</h2>
-
-          <p><strong>Tournament:</strong> ${escapeHtml(registrant.tournamentName)}</p>
-
-          <p>
-            <strong>Preferred Name:</strong> ${escapeHtml(`${registrant.preferredFirstName} ${registrant.preferredLastName}`)}<br/>
-            <strong>Legal Name:</strong> ${escapeHtml(`${registrant.legalFirstName} ${registrant.legalLastName}`)}<br/>
-            <strong>Email:</strong> ${escapeHtml(registrant.email)}<br/>
-            <strong>Phone:</strong> ${escapeHtml(registrant.phoneNumber || 'N/A')}
-          </p>
-
-          <p><strong>Registered Events:</strong></p>
-          <ul>${eventsList}</ul>
-
-          ${qualificationNote}
-
-          <p>
-            <strong>Amount Paid:</strong> $${((registrant.amountPaidInCents || 0) / 100).toFixed(2)}<br/>
-            <strong>Payment ID:</strong> ${escapeHtml(registrant.paymentId)}<br/>
-            <strong>Square Order ID:</strong> ${escapeHtml(registrant.squareOrderId || 'N/A')}
-          </p>
-        </div>
-      `;
-
-      await emailService.sendAlertEmail(env.EMAIL_ACCOUNT, `New Registration - ${registrant.tournamentName}`, emailContent);
-    } catch (error) {
-      console.error('[RegistrationService] Failed to send registration alert:', error);
-    }
-  }
 }
 
 export const registrationService = new RegistrationService();
