@@ -27,7 +27,7 @@ export function EventSelection({ events, selectedEvents, onSelectionChange, base
   const selectedIds = new Set(selectedEvents.map(e => e.m2EventId));
 
   const handleToggle = (event: EventDto) => {
-    const isFull = event.participantsCap && event.participantsCount >= event.participantsCap;
+    const isFull = event.registrationStatus !== 'open';
 
     if (isFull && !selectedIds.has(event.m2EventId)) {
       return;
@@ -74,7 +74,7 @@ export function EventSelection({ events, selectedEvents, onSelectionChange, base
               {grouped.get(date)?.map(event => {
                 const isSelected = selectedIds.has(event.m2EventId);
                 const time = formatEventTime(event.startTime);
-                const isFull = !!(event.participantsCap && event.participantsCount >= event.participantsCap);
+                const isFull = event.registrationStatus !== 'open';
                 return (
                   <label
                     key={event.m2EventId}
@@ -102,7 +102,7 @@ export function EventSelection({ events, selectedEvents, onSelectionChange, base
                       <div className={`text-sm mt-1 ${isFull ? 'text-red-600 font-medium' : 'text-gray-400'}`}>
                         {event.participantsCount} registered
                         {event.participantsCap && ` / ${event.participantsCap} max`}
-                        {isFull && ' - FULL'}
+                        {isFull && ' - Registration full. Email us to be added to the waitlist.'}
                       </div>
                     </div>
                     <div className="text-navy font-semibold whitespace-nowrap">

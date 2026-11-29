@@ -266,9 +266,9 @@ export class RegistrationService {
         throw new RegistrationError(`Event ${selected.eventName} not found in tournament`, 400);
       }
 
-      if (event.participantsCap && event.participantsCount >= event.participantsCap) {
+      if (event.registrationStatus !== 'open') {
         throw new RegistrationError(
-          `Event "${event.eventName}" is at capacity (${event.participantsCount}/${event.participantsCap}). Please select a different event.`,
+          `Registration for "${event.eventName}" is full. Please email us to be added to the waitlist.`,
           400
         );
       }

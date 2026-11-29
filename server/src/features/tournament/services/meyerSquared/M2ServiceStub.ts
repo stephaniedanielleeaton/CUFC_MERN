@@ -21,6 +21,7 @@ export class M2ServiceStub implements IM2Service {
           participantsCount: 7,
           participantsCap: 24,
           weapon: 'MG Single Rapier',
+          registrationStatus: 'open',
         },
         {
           m2EventId: 201,
@@ -28,9 +29,10 @@ export class M2ServiceStub implements IM2Service {
           priceInCents: 0,
           date: '2026-05-16',
           startTime: '12:00:00',
-          participantsCount: 6,
+          participantsCount: 24,
           participantsCap: 24,
           weapon: 'MG Sword & Buckler',
+          registrationStatus: 'waitlist',
         },
         {
           m2EventId: 202,
@@ -41,6 +43,7 @@ export class M2ServiceStub implements IM2Service {
           participantsCount: 10,
           participantsCap: 24,
           weapon: 'MG Longsword',
+          registrationStatus: 'open',
         },
       ],
       address: {

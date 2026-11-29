@@ -1,5 +1,5 @@
 export { TournamentDto } from './TournamentDto';
-export { EventDto, AddressDto, TournamentDetailDto } from './EventDto';
+export { EventDto, AddressDto, TournamentDetailDto, M2EventRegistrationStatus } from './EventDto';
 export { ClubDto } from './ClubDto';
 export { SelectedEventDto, ClubAffiliationDto, RegistrantDto, RegistrantDetailDto } from './RegistrantDto';
 export { RegistrationRequestDto, RegistrationResponseDto } from './RegistrationDto';
