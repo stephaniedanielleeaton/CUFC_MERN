@@ -8,6 +8,11 @@ export interface M2AddPersonData {
   clubId?: number;
 }
 
+export interface M2AddPersonContext {
+  registrantId?: string;
+  eventName?: string;
+}
+
 export interface M2RequestDiagnostics {
   targetRequest: {
     method: 'POST';
@@ -48,5 +53,5 @@ export interface IM2Service {
   getClubTournaments(): Promise<TournamentDetailDto[]>;
   getTournament(tournamentId: number): Promise<TournamentDetailDto | null>;
   getAllClubs(): Promise<ClubDto[]>;
-  addPersonToEvent(eventId: number, person: M2AddPersonData): Promise<void>;
+  addPersonToEvent(eventId: number, person: M2AddPersonData, context?: M2AddPersonContext): Promise<void>;
 }

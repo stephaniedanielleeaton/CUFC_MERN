@@ -127,7 +127,7 @@ export class TournamentRegistrationNotificationService {
 
     return `
       <strong>Display Name:</strong> ${this.escapeHtml(registrant.displayName)}<br/>
-      <strong>Legal Name (real name):</strong> ${this.escapeHtml(`${registrant.legalFirstName} ${registrant.legalLastName}`)}<br/>
+      <strong>Legal Name:</strong> ${this.escapeHtml(`${registrant.legalFirstName} ${registrant.legalLastName}`)}<br/>
       <strong>Email:</strong> ${this.escapeHtml(registrant.email)}<br/>
       <strong>Club Affiliation:</strong> ${clubAffiliation}<br/>
     `;
