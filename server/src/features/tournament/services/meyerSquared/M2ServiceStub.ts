@@ -107,9 +107,9 @@ export class M2ServiceStub implements IM2Service {
     return this.stubClubs;
   }
 
-  async addPersonToEvent(eventId: number, person: M2AddPersonData, _context?: M2AddPersonContext): Promise<void> {
+  async addPersonToEvent(eventId: number, person: M2AddPersonData, context?: M2AddPersonContext): Promise<void> {
     this.addedPersons.push({ eventId, person });
-    console.log(`[M2 STUB] Added person to event ${eventId}:`, person);
+    console.log(`[M2 STUB] Added person to event ${eventId}${context?.eventName ? ` (${context.eventName})` : ''}`);
   }
 
   clearAddedPersons(): void {

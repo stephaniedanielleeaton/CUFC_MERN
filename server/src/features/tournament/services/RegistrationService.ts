@@ -56,6 +56,10 @@ export class RegistrationService {
       throw new RegistrationError('Tournament not found', 404);
     }
 
+    console.log(
+      `[RegistrationService] Registration request received for tournament ${m2TournamentId}: ${request.selectedEvents.length} event(s) selected`
+    );
+
     // Validate that selected events are open for registration
     this.validateEventRegistrationStatus(tournament.events, request.selectedEvents);
 
@@ -91,6 +95,11 @@ export class RegistrationService {
 
     const { registrant, paymentId } = await this.createRegistrant(submitData);
 
+    console.log(
+      `[RegistrationService] Created registrant ${registrant.id} (payment ${paymentId}) for tournament ${m2TournamentId}` +
+      ` - base fee charged: ${baseFeeToCharge} cents, existing-registration exemption: ${hasExistingRegistration}`
+    );
+
     const { paymentUrl } = await tournamentSquareService.createOrderWithPaymentLink({
       tournamentName: tournament.name,
       selectedEvents: request.selectedEvents,
@@ -99,6 +108,8 @@ export class RegistrationService {
       m2TournamentId,
       registrantId: registrant.id,
     });
+
+    console.log(`[RegistrationService] Square checkout created for registrant ${registrant.id} (payment ${paymentId})`);
 
     return {
       registrantId: registrant.id,
@@ -172,6 +183,11 @@ export class RegistrationService {
       return null;
     }
 
+    console.log(
+      `[RegistrationService] Payment finalized for registrant ${registrant.id} (payment ${paymentId}), ` +
+      `tournament ${registrant.m2TournamentId}, amount ${amountPaidInCents} cents, square order ${squareOrderId}`
+    );
+
     await this.postToM2(registrant);
     await this.addToTournamentEmailList(registrant);
     await tournamentRegistrationNotificationService.sendRegistrationAlert(registrant);
@@ -230,10 +246,15 @@ export class RegistrationService {
     }
 
     const allEventsSucceeded = eventResults.every(result => result.succeeded);
+    const succeededCount = eventResults.filter(result => result.succeeded).length;
+    console.log(
+      `[RegistrationService] M2 posting complete for registrant ${registrant.id}: ${succeededCount}/${eventResults.length} event(s) succeeded`
+    );
+
     try {
       await registrantDAO.updateM2StatusByPaymentId(registrant.paymentId, allEventsSucceeded);
     } catch (statusError) {
-      console.error('[RegistrationService] Failed to record M2 registration status:', statusError);
+      console.error(`[RegistrationService] Failed to record M2 registration status for registrant ${registrant.id}:`, statusError);
     }
 
     if (!allEventsSucceeded) {
@@ -258,7 +279,7 @@ export class RegistrationService {
         await list.save();
       }
     } catch (error) {
-      console.error('Failed to add email to tournament list:', error);
+      console.error(`[RegistrationService] Failed to add registrant ${registrant.id} to tournament email list:`, error);
     }
   }
 

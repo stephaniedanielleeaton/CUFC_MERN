@@ -152,7 +152,7 @@ router.post('/:m2TournamentId/register', checkJwtOptional, async (req: Request, 
     if (error instanceof RegistrationError) {
       return res.status(error.statusCode).json({ error: error.message });
     }
-    console.error('Error submitting registration:', error);
+    console.error(`Error submitting registration for tournament ${req.params.m2TournamentId}:`, error);
     res.status(500).json({ error: 'Failed to submit registration' });
   }
 });

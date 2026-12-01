@@ -92,6 +92,11 @@ router.post('/', async (req: SquareWebhookRequest, res: Response<WebhookResponse
       return res.status(200).json({ received: true });
     }
 
+    console.log(
+      `[Square Webhook] Tournament payment detected: order=${orderId}, tournamentId=${metadata.m2TournamentId}, ` +
+      `registrantId=${metadata.registrantId}, paymentId=${metadata.paymentId}`
+    );
+
     const amountPaidInCents = await tournamentSquareService.getOrderTotal(orderId);
     if (amountPaidInCents === null) {
       console.error('[Square Webhook] Failed to get order total for:', orderId);
