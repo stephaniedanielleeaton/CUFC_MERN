@@ -213,7 +213,10 @@ export class RegistrationService {
       };
 
       try {
-        await m2Service.addPersonToEvent(event.m2EventId, personData);
+        await m2Service.addPersonToEvent(event.m2EventId, personData, {
+          registrantId: registrant.id,
+          eventName: event.eventName,
+        });
         eventResults.push({ eventId: event.m2EventId, eventName: event.eventName, succeeded: true });
       } catch (error) {
         eventResults.push({

@@ -1,5 +1,5 @@
 import axios from 'axios';
-import { IM2Service, M2AddPersonData, M2RequestDiagnostics, M2RequestError } from './IM2Service';
+import { IM2Service, M2AddPersonContext, M2AddPersonData, M2RequestDiagnostics, M2RequestError } from './IM2Service';
 import { 
   M2ClubTournamentsResponse,
   M2ClubResponse, 
@@ -9,6 +9,7 @@ import {
 } from './m2Types';
 import { TournamentDetailDto, ClubDto } from '../../dto';
 import { env } from '../../../../config/env';
+import { m2RequestLogService } from './M2RequestLogService';
 
 export class M2ServiceLive implements IM2Service {
   private readonly requestTimeoutMs = 30_000;
@@ -58,7 +59,7 @@ export class M2ServiceLive implements IM2Service {
     return response.data.map(mapM2ClubToDto);
   }
 
-  async addPersonToEvent(eventId: number, person: M2AddPersonData): Promise<void> {
+  async addPersonToEvent(eventId: number, person: M2AddPersonData, context?: M2AddPersonContext): Promise<void> {
     const request: M2AddPersonRequest = {
       Email: person.email,
       DisplayName: person.displayName,
@@ -73,6 +74,9 @@ export class M2ServiceLive implements IM2Service {
     try {
       token = await this.getToken();
     } catch (error) {
+      // Auth failures never reach the event-registration endpoint at all, so there's no
+      // M2 request/response pair to log here - this is surfaced via the admin failure
+      // email instead (see TournamentRegistrationNotificationService).
       throw this.createRequestError(error, {
         targetRequest: {
           method: 'POST',
@@ -88,7 +92,7 @@ export class M2ServiceLive implements IM2Service {
 
     const postStartedAt = Date.now();
     try {
-      await axios.post(
+      const response = await axios.post(
         targetUrl,
         request,
         {
@@ -96,8 +100,23 @@ export class M2ServiceLive implements IM2Service {
           timeout: this.requestTimeoutMs,
         }
       );
+      await m2RequestLogService.logAddPersonToEventAttempt({
+        m2EventId: eventId,
+        eventName: context?.eventName,
+        registrantId: context?.registrantId,
+        request: { method: 'POST', url: targetUrl, body: request },
+        startedAt: postStartedAt,
+        completedAt: Date.now(),
+        responseReceived: true,
+        response: {
+          status: response.status,
+          statusText: response.statusText,
+          headers: this.getSafeResponseHeaders(response.headers),
+          body: response.data,
+        },
+      });
     } catch (error) {
-      throw this.createRequestError(error, {
+      const requestError = this.createRequestError(error, {
         targetRequest: {
           method: 'POST',
           url: targetUrl,
@@ -108,6 +127,19 @@ export class M2ServiceLive implements IM2Service {
         m2RequestSent: true,
         startedAt: postStartedAt,
       });
+      const { diagnostics } = requestError;
+      await m2RequestLogService.logAddPersonToEventAttempt({
+        m2EventId: eventId,
+        eventName: context?.eventName,
+        registrantId: context?.registrantId,
+        request: diagnostics.targetRequest,
+        startedAt: postStartedAt,
+        completedAt: Date.now(),
+        responseReceived: diagnostics.responseReceived,
+        response: diagnostics.response,
+        error: diagnostics.error,
+      });
+      throw requestError;
     }
   }
 
