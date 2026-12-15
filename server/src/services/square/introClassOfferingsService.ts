@@ -7,9 +7,16 @@ export class IntroClassOfferingsService {
   async getIntroClassOfferings(): Promise<IntroClassDTO> {
     const catalogObject = await squareCatalogService.getObjectById(INTRO_CLASS_CATALOG_OBJECT_ID);
     if (!catalogObject) throw new Error('Catalog object not found');
+    if (!this.isCatalogItem(catalogObject)) {
+      throw new Error(`Expected ITEM, but got ${catalogObject.type}`);
+    }
+
+    const variationIds = (catalogObject.itemData?.variations ?? [])
+      .filter(this.isItemVariation)
+      .map(variation => variation.id);
 
     const inventoryCounts: Square.InventoryCount[] =
-      await squareCatalogService.getInventoryByCatalogObjectId(INTRO_CLASS_CATALOG_OBJECT_ID);
+      await squareCatalogService.getInventoryByCatalogObjectIds(variationIds);
 
     return this.mapOfferingsToDTO(catalogObject, inventoryCounts);
   }
