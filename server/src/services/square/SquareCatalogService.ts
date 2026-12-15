@@ -39,13 +39,18 @@ export class SquareCatalogService extends SquareBaseService {
     }
   }
 
-  async getInventoryByCatalogObjectId(catalogObjectId: string): Promise<Square.InventoryCount[]> {
+  async getInventoryByCatalogObjectIds(catalogObjectIds: string[]): Promise<Square.InventoryCount[]> {
+    if (catalogObjectIds.length === 0) return [];
+
     try {
       const response = await this.client.inventory.batchGetCounts({
-        catalogObjectIds: [catalogObjectId],
-        locationIds: [this.locationId]
+        catalogObjectIds,
+        locationIds: [this.locationId],
+        states: ['IN_STOCK'],
       });
-      return response.data;
+      const counts: Square.InventoryCount[] = [];
+      for await (const count of response) counts.push(count);
+      return counts;
     } catch (error) {
       this.logError(error);
       throw error;
