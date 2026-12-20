@@ -22,7 +22,7 @@ const CLUB_ADDRESS = {
 } as const
 
 const DEFAULT_SOCIAL_LINKS = {
-  instagram: 'https://www.instagram.com/columbusufc/',
+  instagram: 'https://www.instagram.com/columbusunited_fencing/',
   facebook: 'https://www.facebook.com/ColumbusUFC/',
 } as const
 
