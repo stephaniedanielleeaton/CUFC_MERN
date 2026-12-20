@@ -9,7 +9,7 @@ const CLUB_ADDRESS = {
 
 const SOCIAL_LINKS = {
   facebook: 'https://www.facebook.com/ColumbusUFC/',
-  instagram: 'https://www.instagram.com/columbusufc/',
+  instagram: 'https://www.instagram.com/columbusunited_fencing/',
 } as const
 
 function FacebookIcon() {
